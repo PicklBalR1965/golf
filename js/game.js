@@ -207,16 +207,7 @@
         /* free practice never ends */
       }
     } else {
-      var ctx = canvas.getContext("2d");
-      var g = ctx.createLinearGradient(0, 0, 0, canvas.clientHeight);
-      g.addColorStop(0, "#7ec4ea");
-      g.addColorStop(0.45, "#8fbf62");
-      g.addColorStop(1, "#3f7d32");
-      ctx.setTransform(1, 0, 0, 1, 0, 0);
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
-      ctx.setTransform(Math.min(window.devicePixelRatio || 1, 2), 0, 0, Math.min(window.devicePixelRatio || 1, 2), 0, 0);
-      ctx.fillStyle = g;
-      ctx.fillRect(0, 0, canvas.clientWidth, canvas.clientHeight);
+      DrivingRange.drawTitle(dt);
     }
     requestAnimationFrame(frame);
   }
