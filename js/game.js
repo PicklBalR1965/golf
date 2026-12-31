@@ -98,7 +98,12 @@
       res.name + " · " + res.strokes + (res.strokes === 1 ? " stroke" : " strokes") + " · par " + res.par;
     document.getElementById("btn-next-hole").textContent = res.last ? "See scorecard" : "Next hole";
     hint.classList.remove("show");
-    setTimeout(function () { if (mode === "mini") show("hole"); }, 700);
+    setTimeout(function () {
+      if (mode !== "mini") return;
+      toastEl.classList.remove("show");
+      toastTimer = 0;
+      show("hole");
+    }, 700);
   }
 
   function onCourseEnd(res) {
@@ -146,6 +151,8 @@
     document.getElementById("range-end-score").textContent = res.score + " points";
     document.getElementById("range-end-detail").textContent =
       "Longest carry " + res.bestCarry + " yd · " + res.shots + " balls · " + res.level;
+    toastEl.classList.remove("show");
+    toastTimer = 0;
     show("rangeEnd");
     meters.classList.remove("show");
     hint.classList.remove("show");

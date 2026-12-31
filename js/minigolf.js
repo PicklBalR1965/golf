@@ -715,6 +715,17 @@ window.MiniGolf = (function () {
     scores: function () { return scores.slice(); },
     message: function () { return message; },
     current: hole,
+    ballScreen: function () {
+      var p = toScreen(ball.x, ball.y);
+      var rect = canvas.getBoundingClientRect();
+      return { x: rect.left + p.x, y: rect.top + p.y };
+    },
+    cupScreen: function () {
+      var c = hole().cup;
+      var p = toScreen(c.x, c.y);
+      var rect = canvas.getBoundingClientRect();
+      return { x: rect.left + p.x, y: rect.top + p.y };
+    },
     courseResult: courseResult,
     result: result
   };
