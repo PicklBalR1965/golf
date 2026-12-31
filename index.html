@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+  <meta name="theme-color" content="#2f98a1">
+  <meta name="description" content="Camp Curiosity Golf: mini golf and driving range games for kids and families in Doylestown, PA.">
+  <title>Camp Curiosity Golf</title>
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <div id="app">
+    <canvas id="game"></canvas>
+
+    <div id="hud" class="hud">
+      <div class="hud-card" id="hud-a"></div>
+      <div class="hud-card" id="hud-b"></div>
+      <div class="hud-card" id="hud-c"></div>
+      <div class="hud-actions">
+        <button class="icon-btn" id="btn-mute" type="button" aria-label="Mute">🔊</button>
+        <button class="icon-btn" id="btn-menu" type="button" aria-label="Menu">☰</button>
+      </div>
+    </div>
+
+    <div id="hint" class="hint"></div>
+    <div id="meters" class="meters">
+      <div class="meter">
+        <label>POWER</label>
+        <div class="track"><div class="fill" id="power-fill"></div></div>
+      </div>
+      <div class="meter">
+        <label>ACCURACY</label>
+        <div class="track">
+          <div class="sweet" id="sweet"></div>
+          <div class="needle" id="needle"></div>
+        </div>
+      </div>
+    </div>
+    <div id="bottom-bar" class="bottom-bar">
+      <button class="btn-ghost" id="btn-menu-bottom" type="button" onclick="document.getElementById('btn-menu').click()">Back to menu</button>
+    </div>
+    <div id="toast" class="toast"></div>
+
+    <section id="screen-title" class="screen show">
+      <div class="panel">
+        <div class="brand">
+          <div class="badge">⛳</div>
+          <div>
+            <h1>Camp Curiosity Golf</h1>
+          </div>
+        </div>
+        <p class="sub">Mini golf and the driving range at 4425 Landisville Rd, Doylestown.</p>
+        <div class="menu-grid">
+          <button class="btn-mini" id="btn-mini" type="button">MINI GOLF</button>
+          <button class="btn-range" id="btn-range" type="button">DRIVING RANGE</button>
+        </div>
+        <p class="best" id="title-best"></p>
+      </div>
+    </section>
+
+    <section id="screen-mini" class="screen">
+      <div class="panel">
+        <h2>Mini Golf</h2>
+        <p class="sub">Nine short holes on bright blue turf with brick borders. Drag back from the ball to aim, then let go.</p>
+        <div class="menu-grid">
+          <button class="btn-mini" id="btn-play-mini" type="button">Play 9 holes</button>
+          <button class="btn-ghost" id="btn-mini-back" type="button">Back</button>
+        </div>
+        <p class="best" id="best-mini"></p>
+      </div>
+    </section>
+
+    <section id="screen-range" class="screen">
+      <div class="panel">
+        <h2>Driving Range</h2>
+        <p class="sub">Hit toward the woods. Hold to start the backswing, then release when the needle is in the sweet spot.</p>
+        <div class="choice-row">
+          <button class="chip on" data-rmode="bucket" type="button">10-ball bucket</button>
+          <button class="chip" data-rmode="free" type="button">Free practice</button>
+        </div>
+        <div class="choice-row">
+          <button class="chip on" data-level="easy" type="button">Easy</button>
+          <button class="chip" data-level="normal" type="button">Normal</button>
+          <button class="chip" data-level="hard" type="button">Hard</button>
+        </div>
+        <div class="menu-grid">
+          <button class="btn-range" id="btn-play-range" type="button">Step up to the mat</button>
+          <button class="btn-ghost" id="btn-range-back" type="button">Back</button>
+        </div>
+        <p class="best" id="best-range"></p>
+      </div>
+    </section>
+
+    <section id="screen-hole" class="screen">
+      <div class="panel">
+        <h2 id="hole-title">Nice putt!</h2>
+        <p class="sub" id="hole-detail"></p>
+        <button class="btn-gold" id="btn-next-hole" type="button">Next hole</button>
+      </div>
+    </section>
+
+    <section id="screen-card" class="screen">
+      <div class="panel scorecard">
+        <h2>Scorecard</h2>
+        <table class="score-table">
+          <thead><tr><th>#</th><th>Hole</th><th>Par</th><th>You</th></tr></thead>
+          <tbody id="card-body"></tbody>
+        </table>
+        <p class="sub" id="card-total"></p>
+        <p class="best" id="card-best"></p>
+        <button class="btn-mini" id="btn-card-menu" type="button">Back to menu</button>
+      </div>
+    </section>
+
+    <section id="screen-range-end" class="screen">
+      <div class="panel">
+        <h2 id="range-end-title">Bucket done</h2>
+        <p class="sub" id="range-end-score"></p>
+        <p class="best" id="range-end-detail"></p>
+        <div class="menu-grid">
+          <button class="btn-range" id="btn-range-again" type="button">Hit another bucket</button>
+          <button class="btn-ghost" id="btn-range-menu" type="button">Back to menu</button>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script src="js/holes.js"></script>
+  <script src="js/audio.js"></script>
+  <script src="js/minigolf.js"></script>
+  <script src="js/range.js"></script>
+  <script src="js/game.js"></script>
+</body>
+</html>
