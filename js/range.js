@@ -630,6 +630,15 @@ window.DrivingRange = (function () {
     drawTitle: drawTitle,
     autoSwing: autoSwing,
     nudgeAim: nudgeAim,
+    // LB / RB jump the aim to the next target on that side
+    snapAim: function (dir) {
+      var best = null;
+      TARGETS.forEach(function (t) { var a = clamp(t.x / t.z, -AIM_MAX, AIM_MAX); if ((a - aim) * dir > 0.4 && (best === null || (a - best) * dir < 0)) best = a; });
+      if (best !== null) nudgeAim(best - aim);
+    },
+    aim: function () { return aim; },
+    cancelSwing: function () { if (state === "charge") { pointer = null; state = "ready"; charging = false; power = 0; } },
+    next: function () { if (running && state === "landed") nextBall(); },
     targets: function () { return TARGETS; },
     targetScreen: function (i) { var t = TARGETS[i]; return project(t.x, t.z, 0); },
     beginCharge: beginCharge,

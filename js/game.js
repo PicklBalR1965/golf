@@ -81,7 +81,7 @@
     hud.classList.add("show");
     hint.classList.add("show");
     hint.classList.remove("above");
-    hint.textContent = "Drag back from the ball to aim and set power";
+    hint.textContent = helpText();
     meters.classList.remove("show");
     MiniGolf.resize();
     MiniGolf.start({
@@ -129,7 +129,7 @@
     mode = "range";
     show("");
     hud.classList.add("show");
-    hint.textContent = "Touch a target, hold for power, let go!";
+    hint.textContent = helpText();
     hint.classList.add("show", "above");
     meters.classList.add("show");
     DrivingRange.resize();
@@ -187,9 +187,47 @@
     document.getElementById("needle").style.left = (DrivingRange.needle() * 100) + "%";
   }
 
+  function helpText() {
+    if (mode === "range") return PAD.on ? "Stick aims. Hold A for power, let go!" : "Touch a target, hold for power, let go!";
+    return PAD.on ? "Stick aims. Hold A for power, let go!" : "Drag back from the ball to aim and set power";
+  }
+
+  // Xbox and other controllers. Touch, mouse and keyboard keep working too.
+  var FIRST = { title: "btn-mini", mini: "btn-play-mini", range: "btn-play-range", hole: "btn-next-hole", card: "btn-card-menu", rangeEnd: "btn-range-again" };
+  var BACK = { mini: "btn-mini-back", range: "btn-range-back", card: "btn-card-menu", rangeEnd: "btn-range-menu" };
+  var padSwing = false;
+  PAD.onchange = function () { if (mode !== "title") hint.textContent = helpText(); if (!PAD.on) { MiniGolf.padOff(); if (padSwing) { DrivingRange.cancelSwing(); padSwing = false; } } };
+  function padStep(dt) {
+    if (!PAD.poll()) return;
+    var h = PAD.hit, open = Object.keys(screens).filter(function (k) { return screens[k].classList.contains("show"); })[0];
+    if (h.y) muteBtn.click();
+    if (open) {
+      padSwing = false;
+      if (h.b && BACK[open]) document.getElementById(BACK[open]).click();
+      else PAD.menu(screens[open], dt, document.getElementById(FIRST[open]));
+      return;
+    }
+    PAD.play();
+    if (h.menu || h.view) { goTitle(); return; }
+    var hold = PAD.h.a || PAD.h.rt, dpad = (PAD.h.right ? 1 : 0) - (PAD.h.left ? 1 : 0);
+    if (mode === "mini") {
+      MiniGolf.pad(dt, { x: PAD.lx, y: PAD.ly }, dpad + PAD.rx + (PAD.h.rb ? 1 : 0) - (PAD.h.lb ? 1 : 0), hold, h.b);
+    } else if (mode === "range") {
+      var v = PAD.lx || PAD.rx;
+      if (v || dpad) DrivingRange.nudgeAim((v * Math.abs(v) * 42 + dpad * 16) * dt);
+      if (h.lb) DrivingRange.snapAim(-1);
+      if (h.rb) DrivingRange.snapAim(1);
+      if ((h.a || h.rt) && DrivingRange.state() === "landed") DrivingRange.next();
+      else if ((h.a || h.rt) && DrivingRange.state() === "ready") { CampAudio.unlock(); DrivingRange.beginCharge(); padSwing = true; }
+      else if (padSwing && h.b) { DrivingRange.cancelSwing(); padSwing = false; }
+      else if (padSwing && !hold) { padSwing = false; if (DrivingRange.state() === "charge") { DrivingRange.releaseSwing(); PAD.buzz(70, 0.5); } }
+    }
+  }
+
   function frame(now) {
     var dt = Math.min(0.033, (now - last) / 1000 || 0.016);
     last = now;
+    padStep(dt);
     if (toastTimer > 0) {
       toastTimer -= dt;
       if (toastTimer <= 0) toastEl.classList.remove("show");

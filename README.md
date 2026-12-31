@@ -18,3 +18,7 @@ Hole layouts live in [`js/holes.js`](js/holes.js). Exact hole count, order, and 
 ## Local preview
 
 Open `index.html` in a browser, or serve the folder with any static file server.
+
+## Controller
+
+Xbox and other Bluetooth controllers work through `pad.js`. Mini golf: point the stick to aim, hold A for power, let go. Range: stick aims, LB/RB jump to the next target, hold A and let go. Y mutes, Menu opens the menu.

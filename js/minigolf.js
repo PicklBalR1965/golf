@@ -266,6 +266,7 @@ window.MiniGolf = (function () {
   }
 
   function loadHole(i) {
+    padKey = ""; padHold = false; padPow = 0;
     holeIndex = i;
     resetBall();
     fitView();
@@ -642,6 +643,7 @@ window.MiniGolf = (function () {
 
   function onPointerDown(e) {
     if (!running || !settled || holeDone) return;
+    if (aiming && pointerId === "pad") padOff();
     CampAudio.unlock();
     var rect = canvas.getBoundingClientRect();
     var w = toWorld(e.clientX - rect.left, e.clientY - rect.top);
@@ -668,6 +670,37 @@ window.MiniGolf = (function () {
     pointerId = null;
     if (dist * view.s > 10) putt(dx, dy, clamp(dist * view.s / fullPull(), 0.1, 1));
   }
+
+  // ---- Controller: point the stick to aim, hold A for power, let go to putt. ----
+  var padDir = { x: 0, y: -1 }, padPow = 0, padUp = 1, padHold = false, padKey = "";
+  function padOff() { if (pointerId === "pad") { aiming = false; pointerId = null; } padHold = false; padPow = 0; }
+  // stick: {x, y} on the screen, turn: small left/right changes, hold: is A down, cancel: B pressed
+  function padStep(dt, stick, turn, hold, cancel) {
+    if (!running || !settled || holeDone) { padOff(); return; }
+    if (aiming && pointerId !== "pad") return;               // a finger or mouse is aiming
+    var key = holeIndex + ":" + strokes, b = toScreen(ball.x, ball.y), m = Math.hypot(stick.x, stick.y), L;
+    if (key !== padKey) {                                    // new shot: start by facing the cup
+      padKey = key; padHold = false; padPow = 0;
+      var c = toScreen(hole().cup.x, hole().cup.y); L = Math.hypot(c.x - b.x, c.y - b.y) || 1;
+      padDir = { x: (c.x - b.x) / L, y: (c.y - b.y) / L };
+    }
+    if (m > 0.6) {                                           // ease toward the stick so aiming feels steady
+      var want = Math.atan2(stick.y, stick.x), now = Math.atan2(padDir.y, padDir.x), d = Math.atan2(Math.sin(want - now), Math.cos(want - now));
+      now += d * Math.min(1, dt * 7); padDir = { x: Math.cos(now), y: Math.sin(now) };
+    }
+    if (turn) { var a = Math.atan2(padDir.y, padDir.x) + turn * dt * 0.7; padDir = { x: Math.cos(a), y: Math.sin(a) }; }
+    if (cancel && padHold) { padHold = false; padPow = 0; padWait = true; }
+    if (!hold) padWait = false;
+    if (hold && !padWait) {
+      if (!padHold) { padHold = true; padPow = 0; padUp = 1; CampAudio.unlock(); }
+      padPow += padUp * dt * 0.62;
+      if (padPow >= 1) { padPow = 1; padUp = -1; } else if (padPow <= 0) { padPow = 0; padUp = 1; }
+    }
+    var dist = Math.max(0.5, padPow * fullPull()), w = toWorld(b.x - padDir.x * dist, b.y - padDir.y * dist);
+    aiming = true; pointerId = "pad"; aim.x = w.x; aim.y = w.y;
+    if (!hold && padHold) { padHold = false; aiming = false; pointerId = null; if (padPow > 0.04) putt(ball.x - aim.x, ball.y - aim.y, clamp(padPow, 0.1, 1)); padPow = 0; }
+  }
+  var padWait = false;
 
   function start(hooks) {
     onHoleEnd = hooks && hooks.onHoleEnd;
@@ -718,6 +751,8 @@ window.MiniGolf = (function () {
     nextHole: nextHole,
     loadHole: loadHole,
     autoPutt: autoPutt,
+    pad: padStep,
+    padOff: padOff,
     isRunning: function () { return running; },
     isSettled: function () { return settled; },
     isHoleDone: function () { return holeDone; },
