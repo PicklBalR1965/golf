@@ -1,2 +1,20 @@
-# golf
-Camp Curiosity Golf: mini golf and driving range games
+# Camp Curiosity Golf
+
+Mini golf and driving range games for kids and families, based on the real Camp Curiosity course and range at 4425 Landisville Rd, Doylestown, PA.
+
+**Play:** https://golf.campcuriosity.com
+
+This is a static site: plain HTML, CSS, and JavaScript. No build step and no server. Host it on GitHub Pages.
+
+## Modes
+
+- **Mini golf:** 9 top-down holes with pull-back aiming, brick borders, and the lighthouse, wishing well, and blue ramp from the real course.
+- **Driving range:** behind-the-golfer view down the field, timing swing, 10-ball bucket or free practice, Easy / Normal / Hard.
+
+## Editing holes
+
+Hole layouts live in [`js/holes.js`](js/holes.js). Exact hole count, order, and cup positions on the real course are not known yet. Once real hole photos are provided, adjust `js/holes.js` to match.
+
+## Local preview
+
+Open `index.html` in a browser, or serve the folder with any static file server.

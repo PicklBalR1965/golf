@@ -1,0 +1,296 @@
+(function () {
+  var canvas = document.getElementById("game");
+  var screens = {
+    title: document.getElementById("screen-title"),
+    mini: document.getElementById("screen-mini"),
+    range: document.getElementById("screen-range"),
+    hole: document.getElementById("screen-hole"),
+    card: document.getElementById("screen-card"),
+    rangeEnd: document.getElementById("screen-range-end")
+  };
+  var hud = document.getElementById("hud");
+  var hint = document.getElementById("hint");
+  var meters = document.getElementById("meters");
+  var toastEl = document.getElementById("toast");
+  var muteBtn = document.getElementById("btn-mute");
+  var mode = "title";
+  var last = 0;
+  var toastTimer = 0;
+  var rangeLevel = localStorage.getItem("ccg-level") || "easy";
+  var rangeMode = "bucket";
+
+  MiniGolf.bind(canvas);
+  DrivingRange.bind(canvas);
+
+  function show(name) {
+    Object.keys(screens).forEach(function (k) {
+      screens[k].classList.toggle("show", k === name);
+    });
+  }
+
+  function toast(msg, ms) {
+    toastEl.textContent = msg;
+    toastEl.classList.add("show");
+    toastTimer = (ms || 1400) / 1000;
+  }
+
+  function bestMini() {
+    var v = localStorage.getItem("ccg-mini-best");
+    return v ? Number(v) : null;
+  }
+
+  function bestRange() {
+    var v = localStorage.getItem("ccg-range-best");
+    return v ? Number(v) : null;
+  }
+
+  function refreshBests() {
+    var m = bestMini();
+    var r = bestRange();
+    document.getElementById("best-mini").textContent = m ? "Best mini golf: " + m : "Best mini golf: —";
+    document.getElementById("best-range").textContent = r ? "Best bucket: " + r : "Best bucket: —";
+    document.getElementById("title-best").textContent =
+      (m ? "Mini golf best " + m : "No mini golf round yet") +
+      " · " +
+      (r ? "Range best " + r : "No bucket yet");
+  }
+
+  function setMuteIcon() {
+    muteBtn.textContent = CampAudio.isMuted() ? "🔇" : "🔊";
+  }
+
+  function goTitle() {
+    mode = "title";
+    MiniGolf.stop();
+    DrivingRange.stop();
+    hud.classList.remove("show");
+    hint.classList.remove("show");
+    meters.classList.remove("show");
+    document.getElementById("bottom-bar").classList.remove("show");
+    toastEl.classList.remove("show");
+    toastTimer = 0;
+    refreshBests();
+    show("title");
+  }
+
+  function startMini() {
+    CampAudio.unlock();
+    CampAudio.click();
+    mode = "mini";
+    show("");
+    hud.classList.add("show");
+    hint.classList.add("show");
+    hint.textContent = "Drag back from the ball to aim and set power";
+    meters.classList.remove("show");
+    MiniGolf.resize();
+    MiniGolf.start({
+      onHoleEnd: onHoleEnd,
+      onCourseEnd: onCourseEnd
+    });
+    updateHud();
+  }
+
+  function onHoleEnd(res) {
+    updateHud();
+    toast(MiniGolf.message(), res.ace ? 2000 : 1400);
+    document.getElementById("hole-title").textContent = res.ace ? "Hole in one!" : "Hole " + res.hole + " done";
+    document.getElementById("hole-detail").textContent =
+      res.name + " · " + res.strokes + (res.strokes === 1 ? " stroke" : " strokes") + " · par " + res.par;
+    document.getElementById("btn-next-hole").textContent = res.last ? "See scorecard" : "Next hole";
+    hint.classList.remove("show");
+    setTimeout(function () {
+      if (mode !== "mini") return;
+      toastEl.classList.remove("show");
+      toastTimer = 0;
+      show("hole");
+    }, 700);
+  }
+
+  function onCourseEnd(res) {
+    var best = bestMini();
+    var rec = best === null || res.total < best;
+    if (rec) localStorage.setItem("ccg-mini-best", String(res.total));
+    var rows = window.CAMP_HOLES.map(function (h, i) {
+      return "<tr><td>" + h.id + "</td><td>" + h.name + "</td><td>" + h.par + "</td><td>" + res.scores[i] + "</td></tr>";
+    }).join("");
+    document.getElementById("card-body").innerHTML = rows;
+    document.getElementById("card-total").textContent =
+      "Total " + res.total + " · par " + res.par + (res.vs === 0 ? " · even" : res.vs < 0 ? " · " + res.vs : " · +" + res.vs);
+    document.getElementById("card-best").textContent = rec ? "New best round!" : (bestMini() ? "Best round: " + bestMini() : "");
+    hint.classList.remove("show");
+    show("card");
+    if (rec) CampAudio.ace();
+  }
+
+  function startRange() {
+    CampAudio.unlock();
+    CampAudio.click();
+    mode = "range";
+    show("");
+    hud.classList.add("show");
+    hint.classList.remove("show");
+    meters.classList.add("show");
+    DrivingRange.resize();
+    DrivingRange.start({
+      mode: rangeMode,
+      level: rangeLevel,
+      onShot: function (s) {
+        toast(s.yards + " yd · +" + s.points + (s.target ? " · " + s.target : ""), 1200);
+        updateHud();
+      },
+      onEnd: onRangeEnd
+    });
+    updateHud();
+  }
+
+  function onRangeEnd(res) {
+    var best = bestRange();
+    var rec = res.mode === "bucket" && (best === null || res.score > best);
+    if (rec) localStorage.setItem("ccg-range-best", String(res.score));
+    document.getElementById("range-end-title").textContent = rec ? "New bucket best!" : "Bucket done";
+    document.getElementById("range-end-score").textContent = res.score + " points";
+    document.getElementById("range-end-detail").textContent =
+      "Longest carry " + res.bestCarry + " yd · " + res.shots + " balls · " + res.level;
+    toastEl.classList.remove("show");
+    toastTimer = 0;
+    show("rangeEnd");
+    meters.classList.remove("show");
+    hint.classList.remove("show");
+    if (rec) CampAudio.ace();
+  }
+
+  function updateHud() {
+    if (mode === "mini") {
+      var h = MiniGolf.current();
+      document.getElementById("hud-a").innerHTML = "<span>Hole</span><strong>" + h.id + "/9</strong>";
+      document.getElementById("hud-b").innerHTML = "<span>" + h.name + "</span><strong>Par " + h.par + "</strong>";
+      document.getElementById("hud-c").innerHTML = "<span>Strokes</span><strong>" + MiniGolf.strokes() + "</strong>";
+    } else if (mode === "range") {
+      var left = DrivingRange.mode() === "bucket" ? DrivingRange.ballsLeft() : "∞";
+      document.getElementById("hud-a").innerHTML = "<span>Balls</span><strong>" + left + "</strong>";
+      document.getElementById("hud-b").innerHTML = "<span>Score</span><strong>" + DrivingRange.score() + "</strong>";
+      var lastShot = DrivingRange.last();
+      document.getElementById("hud-c").innerHTML = "<span>Carry</span><strong>" + (lastShot ? lastShot.yards + " yd" : "—") + "</strong>";
+    }
+  }
+
+  function updateMeters() {
+    if (mode !== "range") return;
+    document.getElementById("power-fill").style.width = Math.round(DrivingRange.power() * 100) + "%";
+    var sweet = DrivingRange.sweet();
+    var sweetEl = document.getElementById("sweet");
+    sweetEl.style.left = ((0.5 - sweet) * 100) + "%";
+    sweetEl.style.width = (sweet * 200) + "%";
+    document.getElementById("needle").style.left = (DrivingRange.needle() * 100) + "%";
+  }
+
+  function frame(now) {
+    var dt = Math.min(0.033, (now - last) / 1000 || 0.016);
+    last = now;
+    if (toastTimer > 0) {
+      toastTimer -= dt;
+      if (toastTimer <= 0) toastEl.classList.remove("show");
+    }
+    if (mode === "mini") {
+      MiniGolf.step(dt);
+      MiniGolf.draw();
+      updateHud();
+    } else if (mode === "range") {
+      DrivingRange.step(dt);
+      DrivingRange.draw();
+      updateHud();
+      updateMeters();
+      if (DrivingRange.mode() === "free" && DrivingRange.state() === "done") {
+        /* free practice never ends */
+      }
+    } else {
+      var ctx = canvas.getContext("2d");
+      var g = ctx.createLinearGradient(0, 0, 0, canvas.clientHeight);
+      g.addColorStop(0, "#7ec4ea");
+      g.addColorStop(0.45, "#8fbf62");
+      g.addColorStop(1, "#3f7d32");
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.setTransform(Math.min(window.devicePixelRatio || 1, 2), 0, 0, Math.min(window.devicePixelRatio || 1, 2), 0, 0);
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, canvas.clientWidth, canvas.clientHeight);
+    }
+    requestAnimationFrame(frame);
+  }
+
+  document.getElementById("btn-mini").onclick = function () { CampAudio.click(); show("mini"); };
+  document.getElementById("btn-range").onclick = function () { CampAudio.click(); show("range"); };
+  document.getElementById("btn-mini-back").onclick = goTitle;
+  document.getElementById("btn-range-back").onclick = goTitle;
+  document.getElementById("btn-play-mini").onclick = startMini;
+  document.getElementById("btn-play-range").onclick = startRange;
+  document.getElementById("btn-menu").onclick = goTitle;
+  document.getElementById("btn-next-hole").onclick = function () {
+    CampAudio.click();
+    show("");
+    toastEl.classList.remove("show");
+    toastTimer = 0;
+    if (!MiniGolf.nextHole()) return;
+    hint.classList.add("show");
+    updateHud();
+  };
+  document.getElementById("btn-card-menu").onclick = goTitle;
+  document.getElementById("btn-range-again").onclick = startRange;
+  document.getElementById("btn-range-menu").onclick = goTitle;
+  muteBtn.onclick = function () {
+    CampAudio.toggle();
+    setMuteIcon();
+  };
+
+  document.querySelectorAll("[data-level]").forEach(function (btn) {
+    btn.onclick = function () {
+      rangeLevel = btn.getAttribute("data-level");
+      localStorage.setItem("ccg-level", rangeLevel);
+      document.querySelectorAll("[data-level]").forEach(function (b) {
+        b.classList.toggle("on", b === btn);
+      });
+    };
+    btn.classList.toggle("on", btn.getAttribute("data-level") === rangeLevel);
+  });
+  document.querySelectorAll("[data-rmode]").forEach(function (btn) {
+    btn.onclick = function () {
+      rangeMode = btn.getAttribute("data-rmode");
+      document.querySelectorAll("[data-rmode]").forEach(function (b) {
+        b.classList.toggle("on", b === btn);
+      });
+    };
+  });
+
+  window.addEventListener("keydown", function (e) {
+    if (e.code === "Space") {
+      e.preventDefault();
+      if (mode === "range" && DrivingRange.state() === "ready") DrivingRange.beginCharge();
+    }
+  });
+  window.addEventListener("keyup", function (e) {
+    if (e.code === "Space" && mode === "range") DrivingRange.releaseSwing();
+  });
+  window.addEventListener("resize", function () {
+    MiniGolf.resize();
+    DrivingRange.resize();
+  });
+
+  setMuteIcon();
+  refreshBests();
+  goTitle();
+  requestAnimationFrame(frame);
+
+  window.__golf = {
+    mode: function () { return mode; },
+    startMini: startMini,
+    startRange: function (m, lvl) {
+      if (m) rangeMode = m;
+      if (lvl) rangeLevel = lvl;
+      startRange();
+    },
+    mini: MiniGolf,
+    range: DrivingRange,
+    title: goTitle,
+    show: show
+  };
+})();

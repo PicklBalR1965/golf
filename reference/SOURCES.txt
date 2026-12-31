@@ -1,0 +1,40 @@
+Reference imagery for Camp Curiosity Golf
+Camp Curiosity, 4425 Landisville Rd, Doylestown, PA
+
+These files were downloaded so the game art could follow the real mini golf
+course and driving range. They are study copies, not in-game textures.
+
+Ground photos
+- minigolf-ground.jpg
+  https://images.editor.website/uploads/b/d976a19db690618008501bb9c7aef0796d3605b8a7f9c30249c647a81df6a5b6/wix-4d1835_f8109ff2_1794341596.jpg
+- driving-range-ground.jpg
+  https://images.editor.website/uploads/b/d976a19db690618008501bb9c7aef0796d3605b8a7f9c30249c647a81df6a5b6/web2-4d1835_70940ae5_1794341973.jpg
+
+Campus aerial
+- campus-aerial.png
+  https://images.editor.website/uploads/b/d976a19db690618008501bb9c7aef0796d3605b8a7f9c30249c647a81df6a5b6/image_1793128597.png
+
+PASDA 2025 aerial (DVRPC)
+- pasda-2025-campus.jpg
+- pasda-2025-minigolf.jpg
+- pasda-2025-range.jpg
+  https://imagery.pasda.psu.edu/arcgis/rest/services/pasda/DVRPC2025/MapServer
+
+Esri World Imagery, zoom 19
+- esri/z19_y*_x*.jpg
+- esri-mosaic-z19.jpg
+- esri-minigolf-crop.jpg
+- esri-range-crop.jpg
+  https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}
+
+Mini golf center used: 40.349246, -75.116316
+Driving range tee used: 40.348570, -75.115983
+Far end of range at woods: 40.349174, -75.116759
+
+Notes from the photos
+- Mini golf: bright blue turf, red brick borders, brown mulch paths, white
+  lighthouse, raised blue ramp/platform with a dark green dotted side, red
+  wishing well with a brown roof, round green at the southeast end.
+- Driving range: pale concrete tee strip, green mats with a yellow grid,
+  tray of yellow balls, mowed field toward dense woods, yellow and green
+  marker signs, red target, mound, upright markers, light-roofed shed.
