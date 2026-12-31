@@ -429,3 +429,4 @@ button:active, .btn:active { transform: translateY(4px); box-shadow: 0 2px 0 rgb
   .scorecard #btn-card-menu { min-height: 38px; padding: 6px; }
   .screen { padding-top: 12px; padding-bottom: 14px; }
 }
+@media (max-height: 430px) { #screen-title .btn-gold { grid-column: 1 / -1; min-height: 38px; } }

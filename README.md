@@ -22,3 +22,7 @@ Open `index.html` in a browser, or serve the folder with any static file server.
 ## Controller
 
 Xbox and other Bluetooth controllers work through `pad.js`. Mini golf: point the stick to aim, hold A for power, let go. Range: stick aims, LB/RB jump to the next target, hold A and let go. Y mutes, Menu opens the menu.
+
+## Stars and goals
+
+`goals.js` runs the goals page, the "Goal done!" message and the 1 to 3 stars on end screens. The goal list and star scores are in the main `game.js`. Progress is saved in localStorage on each device.

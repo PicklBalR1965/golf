@@ -91,7 +91,30 @@
     updateHud();
   }
 
+  GOALS.setup({ key: "ccg-goals", list: [
+    { id: "ace", name: "Hole in one", tip: "Sink a mini golf ball in one putt." },
+    { id: "light", name: "Light the way", tip: "Finish the Lighthouse hole in 3 or less." },
+    { id: "well", name: "Make a wish", tip: "Finish the Wishing Well hole in 3 or less." },
+    { id: "nine", name: "Full round", tip: "Play all 9 mini golf holes." },
+    { id: "under", name: "Birdie time", tip: "Beat par on 3 holes in one round." },
+    { id: "par", name: "Par player", tip: "Finish all 9 holes at par or better." },
+    { id: "canoe", name: "Canoe clanger", tip: "Hit the red canoe on the range." },
+    { id: "far", name: "Big drive", tip: "Hit a ball 100 yards." },
+    { id: "row", name: "Hot streak", tip: "Hit 5 targets in a row." },
+    { id: "all", name: "Seen it, hit it", tip: "Hit all 7 range targets. They add up over time." },
+    { id: "bucket", name: "Bucket boss", tip: "Score 1000 in one bucket." },
+    { id: "hard", name: "Tough shot", tip: "Hit the 100 sign on Hard." }
+  ] });
+  var birdies = 0, inRow = 0;
+
   function onHoleEnd(res) {
+    if (res.hole === 1) birdies = 0;
+    if (!res.pickup) {
+      if (res.ace) GOALS.win("ace");
+      if (res.hole === 3 && res.strokes <= 3) GOALS.win("light");
+      if (res.hole === 7 && res.strokes <= 3) GOALS.win("well");
+      if (res.strokes < res.par && ++birdies >= 3) GOALS.win("under");
+    }
     updateHud();
     toast(MiniGolf.message(), res.ace ? 2000 : 1400);
     document.getElementById("hole-title").textContent = res.ace ? "Hole in one!" : "Hole " + res.hole + " done";
@@ -118,6 +141,10 @@
     document.getElementById("card-total").textContent =
       "Total " + res.total + " · par " + res.par + (res.vs === 0 ? " · even" : res.vs < 0 ? " · " + res.vs : " · +" + res.vs);
     document.getElementById("card-best").textContent = rec ? "New best round!" : (bestMini() ? "Best round: " + bestMini() : "");
+    GOALS.win("nine");
+    if (res.vs <= 0) GOALS.win("par");
+    var st = res.vs <= 0 ? 3 : res.vs <= 5 ? 2 : res.vs <= 12 ? 1 : 0;
+    GOALS.stars(document.getElementById("card-stars"), st, st === 3 ? "All 3 stars!" : "Next star at " + (res.par + [12, 5, 0][st]) + " strokes");
     hint.classList.remove("show");
     show("card");
     if (rec) CampAudio.ace();
@@ -127,6 +154,7 @@
     CampAudio.unlock();
     CampAudio.click();
     mode = "range";
+    inRow = 0;
     show("");
     hud.classList.add("show");
     hint.textContent = helpText();
@@ -138,6 +166,14 @@
       level: rangeLevel,
       onShot: function (s) {
         hint.classList.remove("show");
+        inRow = s.target ? inRow + 1 : 0;
+        if (s.target) {
+          if (s.target === "Red canoe") GOALS.win("canoe");
+          if (inRow >= 5) GOALS.win("row");
+          if (GOALS.collect("targets", s.target) >= DrivingRange.targets().length) GOALS.win("all");
+          if (rangeLevel === "hard" && s.target === "100 sign") GOALS.win("hard");
+        }
+        if (s.yards >= 100) GOALS.win("far");
         toast(s.yards + " yd · +" + s.points + (s.target ? " · " + s.target : ""), 1200);
         updateHud();
       },
@@ -151,6 +187,8 @@
     var rec = res.mode === "bucket" && (best === null || res.score > best);
     if (rec) localStorage.setItem("ccg-range-best", String(res.score));
     document.getElementById("range-end-title").textContent = rec ? "New bucket best!" : "Bucket done";
+    if (res.mode === "bucket" && res.score >= 1000) GOALS.win("bucket");
+    GOALS.rate(document.getElementById("range-stars"), res.score, { easy: [500, 900, 1200], normal: [350, 700, 1000], hard: [250, 500, 800] }[res.level] || [500, 900, 1200], "points");
     document.getElementById("range-end-score").textContent = res.score + " points";
     document.getElementById("range-end-detail").textContent =
       "Longest carry " + res.bestCarry + " yd · " + res.shots + " balls · " + res.level;
@@ -200,6 +238,7 @@
   function padStep(dt) {
     if (!PAD.poll()) return;
     var h = PAD.hit, open = Object.keys(screens).filter(function (k) { return screens[k].classList.contains("show"); })[0];
+    if (GOALS.pad(dt, PAD)) return;
     if (h.y) muteBtn.click();
     if (open) {
       padSwing = false;
