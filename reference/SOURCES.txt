@@ -5,10 +5,7 @@ These files were downloaded so the game art could follow the real mini golf
 course and driving range. They are study copies, not in-game textures.
 
 Ground photos
-- minigolf-ground.jpg
-  https://images.editor.website/uploads/b/d976a19db690618008501bb9c7aef0796d3605b8a7f9c30249c647a81df6a5b6/wix-4d1835_f8109ff2_1794341596.jpg
-- driving-range-ground.jpg
-  https://images.editor.website/uploads/b/d976a19db690618008501bb9c7aef0796d3605b8a7f9c30249c647a81df6a5b6/web2-4d1835_70940ae5_1794341973.jpg
+- Not kept here: they show campers. The notes at the end describe what they show.
 
 Campus aerial
 - campus-aerial.png
@@ -38,3 +35,6 @@ Notes from the photos
 - Driving range: pale concrete tee strip, green mats with a yellow grid,
   tray of yellow balls, mowed field toward dense woods, yellow and green
   marker signs, red target, mound, upright markers, light-roofed shed.
+- Range signs in the ground photo read 56 (yellow), 61 (green) and 100 (white).
+  The "red target" is an upside-down red canoe; a gray canoe sits by the woods.
+  Distances for the canoes, barrel and wood board are estimates.

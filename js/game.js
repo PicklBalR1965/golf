@@ -80,6 +80,7 @@
     show("");
     hud.classList.add("show");
     hint.classList.add("show");
+    hint.classList.remove("above");
     hint.textContent = "Drag back from the ball to aim and set power";
     meters.classList.remove("show");
     MiniGolf.resize();
@@ -128,13 +129,15 @@
     mode = "range";
     show("");
     hud.classList.add("show");
-    hint.classList.remove("show");
+    hint.textContent = "Touch a target, hold for power, let go!";
+    hint.classList.add("show", "above");
     meters.classList.add("show");
     DrivingRange.resize();
     DrivingRange.start({
       mode: rangeMode,
       level: rangeLevel,
       onShot: function (s) {
+        hint.classList.remove("show");
         toast(s.yards + " yd · +" + s.points + (s.target ? " · " + s.target : ""), 1200);
         updateHud();
       },
@@ -266,6 +269,11 @@
       e.preventDefault();
       if (mode === "range" && DrivingRange.state() === "ready") DrivingRange.beginCharge();
     }
+  });
+  window.addEventListener("keydown", function (e) {
+    if (mode !== "range") return;
+    if (e.code === "ArrowLeft") { e.preventDefault(); DrivingRange.nudgeAim(-2); }
+    if (e.code === "ArrowRight") { e.preventDefault(); DrivingRange.nudgeAim(2); }
   });
   window.addEventListener("keyup", function (e) {
     if (e.code === "Space" && mode === "range") DrivingRange.releaseSwing();

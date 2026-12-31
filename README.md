@@ -9,7 +9,7 @@ This is a static site: plain HTML, CSS, and JavaScript. No build step and no ser
 ## Modes
 
 - **Mini golf:** 9 top-down holes with pull-back aiming, brick borders, and the lighthouse, wishing well, and blue ramp from the real course.
-- **Driving range:** behind-the-golfer view down the field, timing swing, 10-ball bucket or free practice, Easy / Normal / Hard.
+- **Driving range:** behind-the-golfer view down the field. Touch where you want to aim, hold for power, and let go. Targets are the real 56, 61 and 100 signs, the canoes, barrel and wood board; 10-ball bucket or free practice, Easy / Normal / Hard.
 
 ## Editing holes
 

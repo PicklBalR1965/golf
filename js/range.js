@@ -25,21 +25,28 @@ window.DrivingRange = (function () {
   var message = "";
   var golferSwing = 0;
 
+  var aim = 0;          // sideways yards-ish at 100 yards; 0 = straight ahead
+  var AIM_MAX = 38;
+  var pointer = null;
+
+  // bar: how fast the power bar moves. slip: how far a missed sweet spot pushes the ball sideways.
+  // loss: how much distance a poor swing costs. help: extra room around each target.
   var LEVELS = {
-    easy: { sweet: 0.28, wind: 0, needle: 0.85, label: "Easy" },
-    normal: { sweet: 0.18, wind: 4, needle: 1.15, label: "Normal" },
-    hard: { sweet: 0.11, wind: 9, needle: 1.5, label: "Hard" }
+    easy: { sweet: 0.28, wind: 0, needle: 0.7, bar: 0.42, slip: 8, loss: 0.06, help: 6, label: "Easy" },
+    normal: { sweet: 0.18, wind: 4, needle: 1.05, bar: 0.6, slip: 18, loss: 0.14, help: 2, label: "Normal" },
+    hard: { sweet: 0.11, wind: 9, needle: 1.4, bar: 0.8, slip: 28, loss: 0.2, help: 0, label: "Hard" }
   };
 
+  // The real things on the range. 56, 61 and 100 are the numbers on the real signs.
+  // The canoes, barrel and wood board are placed by eye from the photo.
   var TARGETS = [
-    { id: "yellow", name: "Yellow marker", x: -16, z: 0.38, r: 7, pts: 40, color: "#f0d24a" },
-    { id: "green", name: "Green marker", x: 14, z: 0.5, r: 7, pts: 50, color: "#3d8f3a" },
-    { id: "red", name: "Red target", x: -18, z: 0.58, r: 8, pts: 120, color: "#8d2a32", bonus: true },
-    { id: "white", name: "White sign", x: 8, z: 0.66, r: 6, pts: 60, color: "#f4f0e4" },
-    { id: "orange", name: "Orange sign", x: -6, z: 0.74, r: 6, pts: 70, color: "#d9823a" },
-    { id: "mound", name: "Light mound", x: 1, z: 0.62, r: 9, pts: 55, color: "#e6d3a4" },
-    { id: "dark", name: "Center post", x: 2, z: 0.7, r: 5, pts: 65, color: "#2b2b2b" },
-    { id: "board", name: "Back board", x: -2, z: 0.86, r: 7, pts: 90, color: "#7a5230" }
+    { id: "canoe", name: "Red canoe", x: -9, z: 0.48, r: 7, pts: 120, color: "#a8434a", bonus: true },
+    { id: "sign56", name: "56 sign", x: -18, z: 0.56, r: 7, pts: 50, color: "#f2c32e", text: "56" },
+    { id: "sign61", name: "61 sign", x: 13, z: 0.61, r: 7, pts: 60, color: "#a5d93c", text: "61" },
+    { id: "barrel", name: "Barrel", x: 3, z: 0.72, r: 6, pts: 70, color: "#4a3326" },
+    { id: "board", name: "Wood board", x: 9, z: 0.84, r: 6, pts: 80, color: "#b3764a" },
+    { id: "gray", name: "Gray canoe", x: 19, z: 0.9, r: 6, pts: 100, color: "#8d958f" },
+    { id: "sign100", name: "100 sign", x: -6, z: 0.97, r: 6, pts: 110, color: "#f4f0e4", text: "100" }
   ];
 
   function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
@@ -67,6 +74,18 @@ window.DrivingRange = (function () {
     };
   }
 
+  // Which direction was touched on the field? null when the touch is not on the grass.
+  function aimFromScreen(sx, sy) {
+    var horizon = H * 0.26;
+    var near = H * (H < 520 ? 0.62 : 0.74);
+    if (sy > near - 6 || sy < horizon - 40) return null;
+    var zz = clamp(Math.pow(clamp((near - sy) / (near - horizon), 0, 1), 1 / 0.82), 0.12, 1);
+    var x = (sx - W * 0.5) / ((1 - zz * 0.78) * W * 0.018);
+    return clamp(x / zz, -AIM_MAX, AIM_MAX);
+  }
+
+  function carryFor(p) { return 14 + p * 90; }
+
   function start(opts) {
     mode = (opts && opts.mode) || "bucket";
     level = (opts && opts.level) || "easy";
@@ -81,6 +100,8 @@ window.DrivingRange = (function () {
     ball = null;
     trail = [];
     particles = [];
+    aim = 0;
+    pointer = null;
     message = "";
     wind = LEVELS[level].wind ? (Math.random() * 2 - 1) * LEVELS[level].wind : 0;
     running = true;
@@ -101,8 +122,9 @@ window.DrivingRange = (function () {
     state = "charge";
     power = 0.08;
     powerDir = 1;
-    needle = 0.08;
-    needleDir = 1;
+    // Easy always starts the needle in the same place. Normal and Hard vary it so no target is always unlucky.
+    needle = level === "easy" ? 0.08 : Math.random();
+    needleDir = level === "easy" || Math.random() < 0.5 ? 1 : -1;
   }
 
   function releaseSwing() {
@@ -113,8 +135,9 @@ window.DrivingRange = (function () {
     var sweet = L.sweet;
     var quality = clamp(1 - accErr / (sweet + 0.22), 0.15, 1);
     if (accErr <= sweet) quality = clamp(0.78 + (1 - accErr / sweet) * 0.22, 0.78, 1);
-    var carry = (38 + power * 72) * (0.55 + quality * 0.45);
-    var side = (needle - 0.5) * (level === "easy" ? 10 : level === "normal" ? 16 : 24) + wind * (0.4 + power * 0.6);
+    var carry = carryFor(power) * (1 - L.loss * (1 - quality));
+    var miss = needle < 0.5 ? -Math.max(0, accErr - sweet) : Math.max(0, accErr - sweet);
+    var side = aim * carry / 100 + miss * L.slip + wind * (carry / 100) * 0.8;
     launch(carry, side, quality);
   }
 
@@ -134,11 +157,12 @@ window.DrivingRange = (function () {
     CampAudio.swing();
     ball = {
       x: 0,
-      z: 0.04,
-      y: 0.4,
-      vz: 0.42 + carry / 220,
-      vx: side / 90,
-      vy: 18 + carry * 0.12,
+      z: 0.02,
+      y: 0,
+      toX: side,
+      toZ: carry / 100,
+      high: 7 + carry * 0.11,
+      time: 0.8 + carry / 85,
       carry: carry,
       side: side,
       quality: quality,
@@ -161,14 +185,14 @@ window.DrivingRange = (function () {
       var dx = (ball.x - t.x);
       var dz = (ball.z - t.z) * 100;
       var d = Math.hypot(dx, dz);
-      if (d < t.r + 4) {
+      if (d < t.r + 4 + LEVELS[level].help) {
         var add = t.pts + (t.bonus ? 40 : 0);
-        if (!hit || add > hit.add) hit = { t: t, add: add, d: d };
+        if (!hit || d < hit.d) hit = { t: t, add: add, d: d };
       }
     });
     if (hit) {
       pts += hit.add;
-      message = (hit.t.bonus ? "RED TARGET! +" : hit.t.name + " +") + hit.add;
+      message = (hit.t.bonus ? "RED CANOE! +" : hit.t.name + " +") + hit.add;
       CampAudio.cheer();
       burst(ball.x, ball.z, hit.t.bonus ? 36 : 18);
     } else {
@@ -217,7 +241,7 @@ window.DrivingRange = (function () {
     time += dt;
     var L = LEVELS[level];
     if (state === "charge") {
-      power += powerDir * dt * 0.85;
+      power += powerDir * dt * L.bar;
       if (power >= 1) { power = 1; powerDir = -1; }
       if (power <= 0.08) { power = 0.08; powerDir = 1; }
       needle += needleDir * dt * L.needle;
@@ -227,15 +251,13 @@ window.DrivingRange = (function () {
     if (state === "flight" && ball) {
       golferSwing = Math.min(1, golferSwing + dt * 4);
       ball.t += dt;
-      ball.z += ball.vz * dt;
-      ball.x += ball.vx * dt * 18 + wind * dt * 0.15;
-      ball.vy -= 28 * dt;
-      ball.y += ball.vy * dt;
-      ball.vz *= 0.995;
+      var f = Math.min(1, ball.t / ball.time);
+      ball.x = ball.toX * f;
+      ball.z = 0.02 + (ball.toZ - 0.02) * f;
+      ball.y = ball.high * 4 * f * (1 - f);
       trail.push({ x: ball.x, z: ball.z, y: ball.y });
       if (trail.length > 28) trail.shift();
-      if (ball.y <= 0 && ball.t > 0.2) landBall();
-      if (ball.z > 1.02) landBall();
+      if (f >= 1) landBall();
     } else if (state === "landed") {
       swingT += dt;
       if (swingT > 1.35) nextBall();
@@ -276,34 +298,74 @@ window.DrivingRange = (function () {
 
   function drawSign(t) {
     var p = project(t.x, t.z, 0);
-    var s = Math.max(0.55, p.s);
-    ctx.fillStyle = "rgba(0,0,0,0.16)";
+    var s = Math.max(0.55, p.s) * clamp(W / 560, 1.15, 1.35);
+    ctx.fillStyle = "rgba(0,0,0,0.18)";
     ctx.beginPath();
-    ctx.ellipse(p.x, p.y + 2, 14 * s, 4 * s, 0, 0, Math.PI * 2);
+    ctx.ellipse(p.x, p.y + 2, (t.text ? 12 : 26) * s, 4 * s, 0, 0, Math.PI * 2);
     ctx.fill();
-    ctx.fillStyle = "#6b4a2e";
-    ctx.fillRect(p.x - 2 * s, p.y - 34 * s, 4 * s, 34 * s);
-    ctx.fillStyle = t.color;
-    if (t.id === "red") {
-      ctx.fillStyle = "#8d2a32";
-      ctx.fillRect(p.x - 22 * s, p.y - 28 * s, 44 * s, 16 * s);
-      ctx.strokeStyle = "#f4d2d4";
-      ctx.lineWidth = 2;
-      ctx.strokeRect(p.x - 22 * s, p.y - 28 * s, 44 * s, 16 * s);
-    } else if (t.id === "mound") {
-      ctx.fillStyle = "#ead7a8";
+    if (t.id === "canoe" || t.id === "gray") {
+      var L = (t.id === "canoe" ? 40 : 34) * s, hgt = 13 * s;
+      ctx.fillStyle = t.color;
       ctx.beginPath();
-      ctx.ellipse(p.x, p.y - 3 * s, 22 * s, 10 * s, 0, 0, Math.PI * 2);
+      ctx.moveTo(p.x - L, p.y);
+      ctx.quadraticCurveTo(p.x - L * 0.8, p.y - hgt, p.x, p.y - hgt);
+      ctx.quadraticCurveTo(p.x + L * 0.8, p.y - hgt, p.x + L, p.y);
+      ctx.closePath();
       ctx.fill();
-    } else if (t.id === "board" || t.id === "dark") {
-      ctx.fillRect(p.x - 8 * s, p.y - 40 * s, 16 * s, 30 * s);
+      ctx.strokeStyle = "rgba(255,255,255,0.35)";
+      ctx.lineWidth = 2 * s;
+      ctx.beginPath();
+      ctx.moveTo(p.x - L * 0.72, p.y - hgt * 0.62);
+      ctx.quadraticCurveTo(p.x, p.y - hgt * 1.05, p.x + L * 0.72, p.y - hgt * 0.62);
+      ctx.stroke();
+    } else if (t.id === "barrel") {
+      ctx.fillStyle = t.color;
+      ctx.fillRect(p.x - 10 * s, p.y - 24 * s, 20 * s, 24 * s);
+      ctx.fillStyle = "#6d5040";
+      ctx.fillRect(p.x - 10 * s, p.y - 19 * s, 20 * s, 2.5 * s);
+      ctx.fillRect(p.x - 10 * s, p.y - 8 * s, 20 * s, 2.5 * s);
+    } else if (t.id === "board") {
+      ctx.fillStyle = t.color;
+      ctx.fillRect(p.x - 12 * s, p.y - 34 * s, 24 * s, 34 * s);
+      ctx.strokeStyle = "#7d4e2c";
+      ctx.lineWidth = 2 * s;
+      ctx.strokeRect(p.x - 12 * s, p.y - 34 * s, 24 * s, 34 * s);
     } else {
-      ctx.fillRect(p.x - 12 * s, p.y - 40 * s, 24 * s, 16 * s);
-      ctx.fillStyle = "#16343a";
-      ctx.font = "bold " + Math.max(8, 10 * s) + "px Trebuchet MS";
+      var w = (t.text.length > 2 ? 36 : 30) * s;
+      ctx.fillStyle = "#6b4a2e";
+      ctx.fillRect(p.x - 2 * s, p.y - 24 * s, 4 * s, 24 * s);
+      ctx.fillStyle = t.color;
+      ctx.fillRect(p.x - w / 2, p.y - 46 * s, w, 24 * s);
+      ctx.strokeStyle = "#1c1c1c";
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(p.x - w / 2, p.y - 46 * s, w, 24 * s);
+      ctx.fillStyle = "#1c1c1c";
+      ctx.font = "bold " + 18 * s + "px Trebuchet MS, sans-serif";
       ctx.textAlign = "center";
-      ctx.fillText(t.id === "yellow" ? "Y" : t.id === "green" ? "G" : "", p.x, p.y - 28 * s);
+      ctx.fillText(t.text, p.x, p.y - 27.5 * s);
       ctx.textAlign = "left";
+    }
+  }
+
+  // Dotted aim line. Easy also shows a ring where the ball will come down.
+  function drawAimLine() {
+    if (state !== "ready" && state !== "charge") return;
+    var far = level === "hard" ? 0.35 : 1;
+    ctx.fillStyle = "rgba(255,255,255,0.85)";
+    for (var z = 0.08; z <= far; z += 0.045) {
+      var p = project(aim * z, z, 0);
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, 1.2 + 2.4 * p.s, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    if (level === "easy" && state === "charge") {
+      var c = carryFor(power) / 100;
+      var q = project(aim * c, c, 0);
+      ctx.strokeStyle = "#ffd23a";
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.ellipse(q.x, q.y, 34 * q.s + 8, 12 * q.s + 4, 0, 0, Math.PI * 2);
+      ctx.stroke();
     }
   }
 
@@ -355,7 +417,8 @@ window.DrivingRange = (function () {
 
     drawTreeBand(true);
     drawTreeBand(false);
-    TARGETS.forEach(drawSign);
+    TARGETS.slice().sort(function (a, b) { return b.z - a.z; }).forEach(drawSign);
+    drawAimLine();
 
     var shed = project(24, 0.08, 0);
     ctx.fillStyle = "#d9c7a2";
@@ -459,20 +522,52 @@ window.DrivingRange = (function () {
     });
 
     if (level !== "easy") {
-      ctx.fillStyle = "rgba(22,52,58,0.7)";
-      ctx.font = "bold 13px Trebuchet MS";
-      ctx.fillText("Wind " + (wind >= 0 ? "→ " : "← ") + Math.abs(wind).toFixed(1), 12, H * 0.24);
+      ctx.fillStyle = "rgba(22,52,58,0.85)";
+      ctx.fillRect(8, H * 0.24 - 17, 94, 24);
+      ctx.fillStyle = "#ffffff";
+      ctx.font = "bold 14px Trebuchet MS, sans-serif";
+      ctx.fillText("Wind " + (wind >= 0 ? "→ " : "← ") + Math.abs(wind).toFixed(1), 15, H * 0.24);
     }
+  }
+
+  function place(e) {
+    var rect = canvas.getBoundingClientRect();
+    return { x: e.clientX - rect.left, y: e.clientY - rect.top };
   }
 
   function onPointerDown(e) {
     if (!running) return;
-    if (state === "ready") beginCharge();
-    else if (state === "landed") nextBall();
+    if (state === "landed") { nextBall(); return; }
+    if (state !== "ready") return;
+    var p = place(e);
+    var a = aimFromScreen(p.x, p.y);
+    if (a !== null) aim = a;
+    pointer = { id: e.pointerId, x: p.x, aim: aim };
+    beginCharge();
   }
 
-  function onPointerUp() {
+  function onPointerMove(e) {
+    if (!pointer || state !== "charge" || e.pointerId !== pointer.id) return;
+    var p = place(e);
+    var a = aimFromScreen(p.x, p.y);
+    aim = a !== null ? a : clamp(pointer.aim + (p.x - pointer.x) / W * 90, -AIM_MAX, AIM_MAX);
+  }
+
+  function onPointerUp(e) {
+    if (!pointer || e.pointerId !== pointer.id) return;
+    pointer = null;
     if (state === "charge") releaseSwing();
+  }
+
+  // An interrupted touch puts the swing back instead of wasting a ball.
+  function onPointerCancel(e) {
+    if (!pointer || e.pointerId !== pointer.id) return;
+    pointer = null;
+    if (state === "charge") { state = "ready"; charging = false; power = 0; }
+  }
+
+  function nudgeAim(d) {
+    if (running && (state === "ready" || state === "charge")) aim = clamp(aim + d, -AIM_MAX, AIM_MAX);
   }
 
   function bind(c) {
@@ -483,7 +578,9 @@ window.DrivingRange = (function () {
       e.preventDefault();
       onPointerDown(e);
     });
+    window.addEventListener("pointermove", onPointerMove);
     window.addEventListener("pointerup", onPointerUp);
+    window.addEventListener("pointercancel", onPointerCancel);
     window.addEventListener("resize", function () { if (canvas) resize(); });
     resize();
   }
@@ -496,6 +593,9 @@ window.DrivingRange = (function () {
     step: step,
     draw: draw,
     autoSwing: autoSwing,
+    nudgeAim: nudgeAim,
+    targets: function () { return TARGETS; },
+    targetScreen: function (i) { var t = TARGETS[i]; return project(t.x, t.z, 0); },
     beginCharge: beginCharge,
     releaseSwing: releaseSwing,
     nextBall: nextBall,

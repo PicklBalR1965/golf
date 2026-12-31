@@ -292,8 +292,8 @@ window.MiniGolf = (function () {
     if (!settled || holeDone) return;
     var len = Math.hypot(dx, dy) || 1;
     var p = clamp(power, 0.08, 1);
-    ball.vx = (dx / len) * p * 520;
-    ball.vy = (dy / len) * p * 520;
+    ball.vx = (dx / len) * p * 600;
+    ball.vy = (dy / len) * p * 600;
     strokes += 1;
     settled = false;
     CampAudio.putt();
@@ -304,7 +304,7 @@ window.MiniGolf = (function () {
     var c = hole().cup;
     var dx = c.x - ball.x, dy = c.y - ball.y;
     var dist = Math.hypot(dx, dy);
-    var power = clamp(dist / 420, 0.16, 0.92);
+    var power = clamp(dist / 485, 0.14, 0.92);
     // Aim a little past the cup so a clean line can drop.
     putt(dx, dy, power);
     return true;
@@ -553,12 +553,15 @@ window.MiniGolf = (function () {
     }
   }
 
+  // Full power is a pull this many screen pixels long, so it always fits under the ball.
+  function fullPull() { return clamp(Math.min(W, H) * 0.23, 70, 110); }
+
   function drawAim() {
     if (!aiming || !settled) return;
     var b = toScreen(ball.x, ball.y);
     var dx = ball.x - aim.x, dy = ball.y - aim.y;
     var dist = Math.hypot(dx, dy);
-    var power = clamp(dist / 140, 0, 1);
+    var power = clamp(dist * view.s / fullPull(), 0, 1);
     var len = Math.hypot(dx, dy) || 1;
     var ex = ball.x + (dx / len) * (40 + power * 90);
     var ey = ball.y + (dy / len) * (40 + power * 90);
@@ -655,7 +658,7 @@ window.MiniGolf = (function () {
     var dist = Math.hypot(dx, dy);
     aiming = false;
     pointerId = null;
-    if (dist > 10) putt(dx, dy, clamp(dist / 140, 0.1, 1));
+    if (dist * view.s > 10) putt(dx, dy, clamp(dist * view.s / fullPull(), 0.1, 1));
   }
 
   function start(hooks) {
@@ -692,7 +695,7 @@ window.MiniGolf = (function () {
     canvas.addEventListener("pointerdown", onPointerDown);
     canvas.addEventListener("pointermove", onPointerMove);
     canvas.addEventListener("pointerup", onPointerUp);
-    canvas.addEventListener("pointercancel", onPointerUp);
+    canvas.addEventListener("pointercancel", function () { aiming = false; pointerId = null; });
     window.addEventListener("resize", function () { if (canvas) resize(); });
     resize();
   }

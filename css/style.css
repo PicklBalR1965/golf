@@ -343,3 +343,16 @@ button:active, .btn:active {
   .hud-card strong { font-size: 15px; }
   .hint { top: auto; bottom: 8px; }
 }
+
+/* Hint sits above the power and accuracy bars on the driving range */
+.hint.above { width: max-content; bottom: calc(66px + var(--safe-bottom)); }
+
+/* Phones: keep the sound and menu buttons on the screen */
+.hud-actions { flex: 0 0 auto; }
+@media (max-width: 500px) {
+  .hud { gap: 6px; }
+  .hud-card { flex: 1 1 0; min-width: 0; padding: 7px 8px; }
+  .hud-card span { display: block; font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .hud-card strong { font-size: 16px; white-space: nowrap; }
+}
+@media (max-height: 430px) { .hint.above { bottom: 48px; } }
